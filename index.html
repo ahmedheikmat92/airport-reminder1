@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تذكير مواعيد الرحلات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#12151c;
+    --card:#1b2028;
+    --card-hover:#20262f;
+    --border:#2a303b;
+    --amber:#F2A93B;
+    --amber-dim:#8a6320;
+    --green:#63C08A;
+    --green-bg:#183226;
+    --red:#E9585A;
+    --red-bg:#3a1618;
+    --text:#EDEEF0;
+    --text2:#9AA0AC;
+    --text3:#5E6472;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Tajawal',sans-serif;
+    padding:20px 14px 60px;
+    min-height:100vh;
+  }
+  .mono{font-family:'Space Mono',monospace;}
+  .wrap{max-width:640px;margin:0 auto;}
+  header{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-bottom:18px;
+  }
+  header h1{font-size:19px;font-weight:700;margin:0;color:var(--amber);}
+  header .clock{font-size:14px;color:var(--text2);}
+  .notify-bar{
+    display:flex;align-items:center;justify-content:space-between;
+    background:var(--card);border:1px solid var(--border);border-radius:10px;
+    padding:10px 14px;margin-bottom:18px;font-size:13px;color:var(--text2);
+  }
+  .notify-bar button{
+    background:var(--amber);color:#241a05;border:none;border-radius:8px;
+    padding:8px 14px;font-family:'Tajawal';font-weight:700;font-size:13px;cursor:pointer;
+  }
+  .notify-bar button:disabled{background:var(--green);color:#0a2015;}
+  .flight{
+    background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:14px 16px;margin-bottom:10px;transition:border-color .2s,background .2s;
+  }
+  .flight.tracked{border-color:var(--amber-dim);}
+  .flight.alerting{border-color:var(--red);background:var(--red-bg);animation:pulse 1.2s infinite;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(233,88,90,.35);}50%{box-shadow:0 0 0 6px rgba(233,88,90,0);}}
+  .row1{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .info .airline{font-size:12px;color:var(--text2);margin-bottom:2px;}
+  .info .dest{font-size:16px;font-weight:700;}
+  .info .flightno{font-size:12px;color:var(--text3);margin-top:2px;}
+  .times{display:flex;gap:16px;margin-top:10px;font-size:13px;color:var(--text2);}
+  .times b{color:var(--text);}
+  .switch{position:relative;width:42px;height:24px;flex-shrink:0;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider{position:absolute;inset:0;background:#333a45;border-radius:24px;cursor:pointer;transition:.2s;}
+  .slider:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;}
+  input:checked + .slider{background:var(--amber);}
+  input:checked + .slider:before{transform:translateX(-18px);}
+  .countdown-badge{
+    margin-top:10px;display:inline-block;font-size:13px;padding:4px 10px;border-radius:20px;
+    background:#232a35;color:var(--text2);
+  }
+  .countdown-badge.soon{background:var(--red);color:#fff;}
+  .countdown-badge.boarding{background:var(--green-bg);color:var(--green);}
+  .gate-wrap{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text2);}
+  .gate-input{
+    background:transparent;border:none;border-bottom:1px dashed var(--text3);
+    color:var(--text);font-family:'Tajawal';font-size:12px;width:44px;padding:1px 2px;text-align:center;
+  }
+  .gate-input:focus{outline:none;border-bottom-color:var(--amber);}
+  .gate-input::placeholder{color:var(--text3);}
+  .add-form{
+    background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:14px 16px;margin-top:18px;
+  }
+  .add-form h3{margin:0 0 10px;font-size:14px;color:var(--amber);}
+  .add-form .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .add-form input{
+    background:#12151c;border:1px solid var(--border);color:var(--text);
+    border-radius:8px;padding:8px 10px;font-family:'Tajawal';font-size:13px;width:100%;
+  }
+  .add-form button{
+    margin-top:10px;width:100%;background:var(--amber);color:#241a05;border:none;
+    border-radius:8px;padding:10px;font-family:'Tajawal';font-weight:700;font-size:14px;cursor:pointer;
+  }
+  .del-btn{
+    background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;
+    text-decoration:underline;padding:0;
+  }
+  .empty{text-align:center;color:var(--text3);font-size:13px;padding:24px 0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>تذكير مواعيد البوابات</h1>
+    <div class="clock mono" id="clock">--:--:--</div>
+  </header>
+
+  <div class="notify-bar">
+    <span>فعّل الإشعارات ليصلك تنبيه قبل موعد الصعود بربع ساعة</span>
+    <button id="notifyBtn">تفعيل</button>
+  </div>
+
+  <div class="add-form" id="uploadBox">
+    <h3>رفع صورة أو PDF للوحة الرحلات</h3>
+    <input type="file" id="fileInput" accept="image/*,application/pdf" style="width:100%;color:var(--text2);font-size:13px;">
+    <div id="uploadStatus" style="font-size:13px;color:var(--text2);margin-top:8px;"></div>
+  </div>
+
+  <div id="flightList"></div>
+
+  <div class="add-form">
+    <h3>إضافة رحلة يدويًا</h3>
+    <div class="grid">
+      <input type="text" id="f-airline" placeholder="الخطوط الجوية">
+      <input type="text" id="f-num" placeholder="رقم الرحلة">
+      <input type="text" id="f-dest" placeholder="الوجهة">
+      <input type="text" id="f-gate" placeholder="البوابة">
+      <input type="date" id="f-date">
+      <input type="time" id="f-time">
+    </div>
+    <button id="addBtn">إضافة الرحلة</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'flights:list';
+
+function todayStr(){
+  const d = new Date();
+  return d.toISOString().split('T')[0];
+}
+
+const defaultFlights = [
+  {airline:'الخطوط الجوية العراقية', num:'IA 3023', dest:'طرابزون', gate:'23', date:'2026-07-29', time:'17:50', tracked:false},
+  {airline:'UR Airlines', num:'UD 105', dest:'بيروت', gate:'32', date:'2026-07-29', time:'18:00', tracked:false},
+  {airline:'Sana Airlines', num:'IRZ 8247', dest:'مشهد', gate:'', date:'2026-07-29', time:'18:00', tracked:false},
+  {airline:'MEA', num:'ME 323', dest:'بيروت', gate:'', date:'2026-07-29', time:'18:25', tracked:false},
+  {airline:'الخطوط الجوية العراقية', num:'IA 209', dest:'أنطاليا', gate:'22', date:'2026-07-29', time:'18:30', tracked:false},
+  {airline:'flydubai / Emirates', num:'FZ 202', dest:'دبي', gate:'36', date:'2026-07-29', time:'18:45', tracked:false},
+  {airline:'Basra Airlines', num:'BH 221', dest:'بيروت', gate:'31', date:'2026-07-29', time:'19:00', tracked:false},
+  {airline:'الخطوط الجوية العراقية', num:'IA 449', dest:'أحمد آباد', gate:'', date:'2026-07-29', time:'19:45', tracked:false},
+  {airline:'الخطوط الجوية العراقية', num:'IA 4027', dest:'باكو', gate:'', date:'2026-07-29', time:'20:00', tracked:false},
+  {airline:'الخطوط الجوية العراقية', num:'IA 4001', dest:'باكو', gate:'', date:'2026-07-29', time:'20:00', tracked:false},
+  {airline:'Fly Sepehran', num:'IS 7321', dest:'طهران', gate:'', date:'2026-07-29', time:'20:45', tracked:false},
+  {airline:'Royal Jordanian', num:'RJ 815', dest:'عمّان', gate:'', date:'2026-07-29', time:'21:00', tracked:false},
+  {airline:'الخطوط الجوية العراقية', num:'IA 905', dest:'البصرة', gate:'', date:'2026-07-29', time:'21:00', tracked:false},
+  {airline:'الخطوط الجوية العراقية', num:'IA 919', dest:'السليمانية', gate:'', date:'2026-07-29', time:'21:15', tracked:false},
+  {airline:'Global Aviation', num:'IG 106', dest:'المدينة المنورة', gate:'', date:'2026-07-29', time:'21:30', tracked:false},
+  {airline:'الخطوط الجوية العراقية', num:'IA 441', dest:'مومباي', gate:'', date:'2026-07-29', time:'21:30', tracked:false},
+  {airline:'الخطوط الجوية العراقية', num:'IA 431', dest:'كراتشي', gate:'', date:'2026-07-29', time:'22:00', tracked:false},
+];
+
+let flights = [];
+let alerted = {};
+
+async function loadFlights(){
+  try{
+    const res = await window.storage.get(STORAGE_KEY, false);
+    flights = res && res.value ? JSON.parse(res.value) : defaultFlights;
+  }catch(e){
+    flights = defaultFlights;
+  }
+  render();
+}
+
+async function saveFlights(){
+  try{
+    await window.storage.set(STORAGE_KEY, JSON.stringify(flights), false);
+  }catch(e){}
+}
+
+function flightDateTime(f){
+  return new Date(f.date + 'T' + f.time + ':00');
+}
+
+function playBeep(){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.value = 880;
+    g.gain.value = 0.15;
+    o.connect(g); g.connect(ctx.destination);
+    o.start();
+    setTimeout(()=>{ o.stop(); ctx.close(); }, 500);
+  }catch(e){}
+}
+
+function notify(f){
+  if(Notification && Notification.permission === 'granted'){
+    new Notification('حان وقت التوجه للبوابة', {
+      body: (f.gate ? 'البوابة ' + f.gate + ' — ' : '') + 'رحلة ' + f.num + ' إلى ' + f.dest + ' الساعة ' + f.time,
+    });
+  }
+  playBeep();
+}
+
+function fmtRemaining(ms){
+  if(ms <= 0) return null;
+  const totalSec = Math.floor(ms/1000);
+  const h = Math.floor(totalSec/3600);
+  const m = Math.floor((totalSec%3600)/60);
+  const s = totalSec%60;
+  const pad = n => String(n).padStart(2,'0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+function render(){
+  const list = document.getElementById('flightList');
+  if(flights.length === 0){
+    list.innerHTML = '<div class="empty">لا توجد رحلات مضافة</div>';
+    return;
+  }
+  const sorted = [...flights].map((f,i)=>({...f, idx:i})).sort((a,b)=> flightDateTime(a) - flightDateTime(b));
+
+  list.innerHTML = sorted.map(f=>{
+    const remain = flightDateTime(f) - new Date();
+    const remainStr = fmtRemaining(remain);
+    let badgeClass = '';
+    let badgeText = '';
+    if(!f.tracked){
+      badgeText = remainStr ? 'الوقت المتبقي: ' + remainStr : 'موعد الرحلة انقضى';
+    } else if(remain <= 0){
+      badgeClass = 'boarding';
+      badgeText = 'حان موعد الصعود الآن';
+    } else if(remain <= 15*60*1000){
+      badgeClass = 'soon';
+      badgeText = 'الموعد بعد ' + remainStr + ' — توجه للبوابة الآن';
+    } else {
+      badgeText = 'الوقت المتبقي: ' + remainStr;
+    }
+    const isAlerting = f.tracked && remain > 0 && remain <= 15*60*1000;
+    return `
+    <div class="flight ${f.tracked?'tracked':''} ${isAlerting?'alerting':''}" data-idx="${f.idx}">
+      <div class="row1">
+        <div class="info">
+          <div class="airline">${f.airline}</div>
+          <div class="dest">${f.dest}</div>
+          <div class="flightno mono">${f.num}</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" ${f.tracked?'checked':''} onchange="toggleTrack(${f.idx})">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="times">
+        <span class="mono"><b>${f.time}</b></span>
+        <span class="gate-wrap">البوابة
+          <input class="gate-input mono" placeholder="—" value="${f.gate || ''}" onchange="updateGate(${f.idx}, this.value)">
+        </span>
+        <button class="del-btn" onclick="removeFlight(${f.idx})">حذف</button>
+      </div>
+      <span class="countdown-badge ${badgeClass} mono">${badgeText}</span>
+    </div>`;
+  }).join('');
+}
+
+function toggleTrack(idx){
+  flights[idx].tracked = !flights[idx].tracked;
+  if(!flights[idx].tracked){
+    delete alerted[idx];
+  }
+  saveFlights();
+  render();
+}
+
+function removeFlight(idx){
+  flights.splice(idx,1);
+  saveFlights();
+  render();
+}
+
+function updateGate(idx, value){
+  flights[idx].gate = value.trim();
+  saveFlights();
+}
+
+function updateCountdowns(){
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('ar-IQ', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+  flights.forEach((f, idx)=>{
+    const card = document.querySelector(`.flight[data-idx="${idx}"]`);
+    const remain = flightDateTime(f) - now;
+    const remainStr = fmtRemaining(remain);
+    let badgeClass = '';
+    let badgeText = '';
+    if(!f.tracked){
+      badgeText = remainStr ? 'الوقت المتبقي: ' + remainStr : 'موعد الرحلة انقضى';
+    } else if(remain <= 0){
+      badgeClass = 'boarding';
+      badgeText = 'حان موعد الصعود الآن';
+    } else if(remain <= 15*60*1000){
+      badgeClass = 'soon';
+      badgeText = 'الموعد بعد ' + remainStr + ' — توجه للبوابة الآن';
+    } else {
+      badgeText = 'الوقت المتبقي: ' + remainStr;
+    }
+    const isAlerting = f.tracked && remain > 0 && remain <= 15*60*1000;
+
+    if(card){
+      const badge = card.querySelector('.countdown-badge');
+      if(badge){
+        badge.className = 'countdown-badge ' + badgeClass + ' mono';
+        badge.textContent = badgeText;
+      }
+      card.classList.toggle('tracked', !!f.tracked);
+      card.classList.toggle('alerting', isAlerting);
+    }
+
+    if(f.tracked && remain > 0 && remain <= 15*60*1000 && !alerted[idx]){
+      alerted[idx] = true;
+      notify(f);
+    }
+  });
+}
+
+document.getElementById('notifyBtn').addEventListener('click', async ()=>{
+  if(!('Notification' in window)){
+    alert('المتصفح لا يدعم الإشعارات، سيصلك تنبيه صوتي فقط داخل الصفحة.');
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  const btn = document.getElementById('notifyBtn');
+  if(perm === 'granted'){
+    btn.textContent = 'مفعّل';
+    btn.disabled = true;
+  }
+});
+
+document.getElementById('addBtn').addEventListener('click', ()=>{
+  const airline = document.getElementById('f-airline').value.trim();
+  const num = document.getElementById('f-num').value.trim();
+  const dest = document.getElementById('f-dest').value.trim();
+  const gate = document.getElementById('f-gate').value.trim();
+  const date = document.getElementById('f-date').value || todayStr();
+  const time = document.getElementById('f-time').value;
+  if(!dest || !time){
+    alert('الرجاء إدخال الوجهة والوقت على الأقل');
+    return;
+  }
+  flights.push({airline: airline || '—', num: num || '—', dest, gate, date, time, tracked:true});
+  saveFlights();
+  render();
+  ['f-airline','f-num','f-dest','f-gate','f-time'].forEach(id=>document.getElementById(id).value='');
+});
+
+document.getElementById('f-date').value = todayStr();
+
+function fileToBase64(file){
+  return new Promise((resolve, reject)=>{
+    const r = new FileReader();
+    r.onload = () => resolve(r.result.split(',')[1]);
+    r.onerror = () => reject(new Error('تعذرت قراءة الملف'));
+    r.readAsDataURL(file);
+  });
+}
+
+async function extractFlightsFromFile(file){
+  const statusEl = document.getElementById('uploadStatus');
+  statusEl.textContent = 'جارٍ قراءة الملف واستخراج الرحلات...';
+  try{
+    const base64 = await fileToBase64(file);
+    const isPdf = file.type === 'application/pdf';
+    const contentBlock = isPdf
+      ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } }
+      : { type: 'image', source: { type: 'base64', media_type: file.type || 'image/jpeg', data: base64 } };
+
+    const today = todayStr();
+    const instructions = `هذه صورة أو ملف للوحة مواعيد رحلات مطار. استخرج كل رحلة مذكورة وأعد النتيجة بصيغة JSON فقط بدون أي نص إضافي ولا علامات markdown، على شكل مصفوفة من الكائنات بهذا الشكل بالضبط:
+[{"airline":"اسم الخطوط","num":"رقم الرحلة","dest":"الوجهة","gate":"رقم البوابة أو فارغ إذا غير مذكور","date":"YYYY-MM-DD","time":"HH:MM"}]
+إذا كان تاريخ اللوحة مذكوراً في الصورة استخدمه لكل الرحلات، وإذا لم يكن مذكوراً استخدم التاريخ ${today}. أعد فقط مصفوفة JSON صالحة ولا شيء غيرها.`;
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 2000,
+        messages: [{
+          role: 'user',
+          content: [contentBlock, { type: 'text', text: instructions }]
+        }]
+      })
+    });
+    const data = await response.json();
+    const text = data.content.map(b => b.text || '').join('\n').trim();
+    const clean = text.replace(/```json|```/g, '').trim();
+    const extracted = JSON.parse(clean);
+
+    if(!Array.isArray(extracted) || extracted.length === 0){
+      statusEl.textContent = 'لم يتم العثور على رحلات في الملف.';
+      return;
+    }
+
+    extracted.forEach(f=>{
+      flights.push({
+        airline: f.airline || '—',
+        num: f.num || '—',
+        dest: f.dest || '—',
+        gate: f.gate || '',
+        date: f.date || today,
+        time: f.time || '00:00',
+        tracked: false
+      });
+    });
+    await saveFlights();
+    render();
+    statusEl.textContent = `تمت إضافة ${extracted.length} رحلة. فعّل المفتاح بجانب رحلتك.`;
+  }catch(e){
+    statusEl.textContent = 'حدث خطأ أثناء قراءة الملف، حاول مرة أخرى.';
+  }
+}
+
+document.getElementById('fileInput').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(file) extractFlightsFromFile(file);
+  e.target.value = '';
+});
+
+loadFlights();
+setInterval(updateCountdowns, 1000);
+</script>
+</body>
+</html>
