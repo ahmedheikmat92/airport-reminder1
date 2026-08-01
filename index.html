@@ -75,7 +75,9 @@
   }
   .countdown-badge.soon{background:var(--red);color:#fff;}
   .countdown-badge.boarding{background:var(--green-bg);color:var(--green);}
-  .gate{font-size:12px;color:var(--text2);}
+  .flight.past{opacity:.55;}
+  .gate{font-size:12px;color:var(--text2);cursor:pointer;text-decoration:underline dotted;}
+  .gate:hover{color:var(--amber);}
   .add-form{
     background:var(--card);border:1px solid var(--border);border-radius:12px;
     padding:14px 16px;margin-top:18px;
@@ -95,6 +97,67 @@
     text-decoration:underline;padding:0;
   }
   .empty{text-align:center;color:var(--text3);font-size:13px;padding:24px 0;}
+
+  .modal-backdrop{
+    position:fixed;inset:0;background:rgba(0,0,0,.55);
+    display:none;align-items:center;justify-content:center;z-index:50;padding:20px;
+  }
+  .modal-backdrop.show{display:flex;}
+  .modal-card{
+    background:var(--card);border:1px solid var(--border);border-radius:14px;
+    padding:20px;width:100%;max-width:320px;
+  }
+  .modal-card h3{margin:0 0 12px;font-size:15px;color:var(--amber);}
+  .modal-card input{
+    width:100%;background:#12151c;border:1px solid var(--border);color:var(--text);
+    border-radius:8px;padding:10px 12px;font-family:'Space Mono',monospace;font-size:16px;
+    text-align:center;margin-bottom:14px;
+  }
+  .modal-actions{display:flex;gap:8px;}
+  .modal-actions button{
+    flex:1;border:none;border-radius:8px;padding:10px;font-family:'Tajawal';font-weight:700;
+    font-size:14px;cursor:pointer;
+  }
+  .modal-actions .save-btn{background:var(--amber);color:#241a05;}
+  .modal-actions .cancel-btn{background:#333a45;color:#fff;}
+
+  /* --- PDF import styles --- */
+  .file-input-wrap{
+    border:2px dashed var(--border);border-radius:10px;padding:16px;text-align:center;
+    color:var(--text2);font-size:13px;
+  }
+  .file-input-wrap:hover{border-color:var(--amber-dim);}
+  input[type=file]#pdfFile{
+    width:100%;color:var(--text2);font-family:'Tajawal';font-size:13px;
+  }
+  #pdfStatus{font-size:12px;color:var(--text2);margin-top:8px;min-height:16px;}
+  #pdfStatus.error{color:var(--red);}
+  #pdfStatus.success{color:var(--green);}
+  .import-item{
+    background:#12151c;border:1px solid var(--border);border-radius:8px;
+    padding:10px 12px;margin-bottom:8px;
+  }
+  .import-row1{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .import-check{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;flex:1;min-width:0;}
+  .import-check input{width:16px;height:16px;flex-shrink:0;}
+  .import-check span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .import-track{flex-shrink:0;}
+  .import-meta{font-size:12px;color:var(--text3);margin-top:4px;margin-right:24px;}
+  .import-gate-row{
+    display:flex;align-items:center;gap:8px;margin-top:8px;margin-right:24px;font-size:12px;color:var(--text2);
+  }
+  .import-gate{
+    width:64px;background:#1b2028;border:1px solid var(--border);
+    color:var(--text);border-radius:6px;padding:5px 8px;font-family:'Space Mono',monospace;
+    font-size:12px;text-align:center;
+  }
+  .import-track-label{font-size:11px;color:var(--text3);flex-shrink:0;}
+  #importPreview{display:none;}
+  #importPreview .import-actions{display:flex;gap:8px;margin-top:10px;}
+  #importPreview .import-actions button{flex:1;margin-top:0;}
+  #cancelImportBtn{background:#333a45 !important;color:#fff !important;}
+  #confirmImportBtn{background:var(--green) !important;color:#0a2015 !important;}
+  #importList{max-height:340px;overflow-y:auto;margin-top:10px;}
 </style>
 </head>
 <body>
@@ -110,6 +173,24 @@
   </div>
 
   <div id="flightList"></div>
+
+  <div class="add-form">
+    <h3>📄 استيراد رحلات من ملف PDF (جدول الرحلات اليومي)</h3>
+    <div class="file-input-wrap">
+      <input type="file" id="pdfFile" accept="application/pdf">
+      <div>اختر ملف PDF الخاص بجدول الرحلات اليومي وسيتم تعبئة رحلات المغادرة من بغداد تلقائيًا</div>
+    </div>
+    <div id="pdfStatus"></div>
+  </div>
+
+  <div class="add-form" id="importPreview">
+    <h3>مراجعة الرحلات المستوردة (<span id="importCount">0</span>)</h3>
+    <div id="importList"></div>
+    <div class="import-actions">
+      <button id="confirmImportBtn">إضافة الرحلات المحددة</button>
+      <button id="cancelImportBtn">إلغاء</button>
+    </div>
+  </div>
 
   <div class="add-form">
     <h3>إضافة رحلة يدويًا</h3>
@@ -174,14 +255,32 @@
       </datalist>
       <input type="text" id="f-num" placeholder="رقم الرحلة">
 
-      <input type="text" id="f-gate" placeholder="البوابة">
+      <input type="text" id="f-gate" placeholder=" البوابة">
       <input type="date" id="f-date">
       <input type="time" id="f-time">
     </div>
+    <div id="addFormError" style="display:none;color:var(--red);font-size:12px;margin-top:8px;"></div>
     <button id="addBtn">إضافة الرحلة</button>
   </div>
 </div>
 
+<div class="modal-backdrop" id="gateModal">
+  <div class="modal-card">
+    <h3>تعديل رقم البوابة</h3>
+    <input type="text" id="gateModalInput" placeholder="مثال: A12" autocomplete="off">
+    <div class="modal-actions">
+      <button class="save-btn" id="gateModalSave">حفظ</button>
+      <button class="cancel-btn" id="gateModalCancel">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  if(window.pdfjsLib){
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+</script>
 <script>
 const STORAGE_KEY = 'flights:list';
 
@@ -266,8 +365,13 @@ function render(){
     if(!f.tracked){
       badgeText = remainStr ? 'الوقت المتبقي: ' + remainStr : 'موعد الرحلة انقضى';
     } else if(remain <= 0){
-      badgeClass = 'boarding';
-      badgeText = 'حان موعد الصعود الآن';
+      if(remain > -15*60*1000){
+        badgeClass = 'boarding';
+        badgeText = 'حان موعد الصعود الآن';
+      } else {
+        badgeClass = '';
+        badgeText = 'غادرت الرحلة بالفعل';
+      }
     } else if(remain <= 15*60*1000){
       badgeClass = 'soon';
       badgeText = 'الموعد بعد ' + remainStr + ' — توجه للبوابة الآن';
@@ -275,8 +379,9 @@ function render(){
       badgeText = 'الوقت المتبقي: ' + remainStr;
     }
     const isAlerting = f.tracked && remain > 0 && remain <= 15*60*1000;
+    const isPast = remain <= -15*60*1000;
     return `
-    <div class="flight ${f.tracked?'tracked':''} ${isAlerting?'alerting':''}">
+    <div class="flight ${f.tracked?'tracked':''} ${isAlerting?'alerting':''} ${isPast?'past':''}">
       <div class="row1">
         <div class="info">
           <div class="airline">${f.airline}</div>
@@ -290,7 +395,7 @@ function render(){
       </div>
       <div class="times">
         <span class="mono"><b>${f.time}</b></span>
-        <span class="gate">${f.gate ? 'البوابة ' + f.gate : 'البوابة غير محددة بعد'}</span>
+        <span class="gate" onclick="editGate(${f.idx})" title="اضغط لتعديل البوابة">${f.gate ? 'البوابة ' + f.gate : 'البوابة غير محددة بعد'} ✎</span>
         <button class="del-btn" onclick="removeFlight(${f.idx})">حذف</button>
       </div>
       <span class="countdown-badge ${badgeClass} mono">${badgeText}</span>
@@ -313,6 +418,39 @@ function removeFlight(idx){
   render();
 }
 
+let editingGateIdx = null;
+
+function editGate(idx){
+  editingGateIdx = idx;
+  document.getElementById('gateModalInput').value = flights[idx].gate || '';
+  document.getElementById('gateModal').classList.add('show');
+  setTimeout(()=>document.getElementById('gateModalInput').focus(), 50);
+}
+
+function closeGateModal(){
+  editingGateIdx = null;
+  document.getElementById('gateModal').classList.remove('show');
+}
+
+function saveGateModal(){
+  if(editingGateIdx === null) return;
+  const value = document.getElementById('gateModalInput').value.trim();
+  flights[editingGateIdx].gate = value;
+  saveFlights();
+  closeGateModal();
+  render();
+}
+
+document.getElementById('gateModalSave').addEventListener('click', saveGateModal);
+document.getElementById('gateModalCancel').addEventListener('click', closeGateModal);
+document.getElementById('gateModal').addEventListener('click', (e)=>{
+  if(e.target.id === 'gateModal') closeGateModal();
+});
+document.getElementById('gateModalInput').addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter') saveGateModal();
+  if(e.key === 'Escape') closeGateModal();
+});
+
 function tick(){
   const now = new Date();
   document.getElementById('clock').textContent = now.toLocaleTimeString('ar-IQ', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -329,8 +467,9 @@ function tick(){
 }
 
 document.getElementById('notifyBtn').addEventListener('click', async ()=>{
+  const bar = document.querySelector('.notify-bar span');
   if(!('Notification' in window)){
-    alert('المتصفح لا يدعم الإشعارات، سيصلك تنبيه صوتي فقط داخل الصفحة.');
+    bar.textContent = 'المتصفح لا يدعم الإشعارات، سيصلك تنبيه صوتي فقط داخل الصفحة.';
     return;
   }
   const perm = await Notification.requestPermission();
@@ -338,6 +477,8 @@ document.getElementById('notifyBtn').addEventListener('click', async ()=>{
   if(perm === 'granted'){
     btn.textContent = 'مفعّل';
     btn.disabled = true;
+  } else {
+    bar.textContent = 'لم يتم تفعيل الإشعارات، سيصلك تنبيه صوتي فقط داخل الصفحة.';
   }
 });
 
@@ -348,10 +489,13 @@ document.getElementById('addBtn').addEventListener('click', ()=>{
   const gate = document.getElementById('f-gate').value.trim();
   const date = document.getElementById('f-date').value || todayStr();
   const time = document.getElementById('f-time').value;
+  const errEl = document.getElementById('addFormError');
   if(!dest || !time){
-    alert('الرجاء إدخال الوجهة والوقت على الأقل');
+    errEl.textContent = 'الرجاء إدخال الوجهة والوقت على الأقل';
+    errEl.style.display = 'block';
     return;
   }
+  errEl.style.display = 'none';
   flights.push({airline: airline || '—', num: num || '—', dest, gate, date, time, tracked:true});
   saveFlights();
   render();
@@ -362,6 +506,244 @@ document.getElementById('f-date').value = todayStr();
 
 loadFlights();
 setInterval(tick, 1000);
+
+/* ==========================================================
+   PDF IMPORT FEATURE
+   Parses a "Daily Traffic" PDF table and extracts only the
+   flights that DEPART from Baghdad (BGW), filling in:
+   airline, flight number, destination, date and departure time.
+   ========================================================== */
+
+const AIRLINE_MAP = {
+  'TURKISH AIRLINE': 'TK 🇹🇷 الخطوط التركية',
+  'BASRA AIRLINES': 'BH 🇮🇶 خطوط البصرة',
+  'ANADOLU JET AIRLINE': 'VF 🇹🇷 أنجت',
+  'PEGASUS': 'PC 🇹🇷 بيغاسوس',
+  'UR AIRLINES': 'UD 🇮🇶 يو آر إيرلاينز',
+  'EGYPT AIR': 'MS 🇪🇬 مصر للطيران',
+  'ROYAL JORDANIAN': 'RJ 🇯🇴 الملكية الأردنية',
+  'SEPHRAN AIRLINE': 'IS 🇮🇷 سيبهران',
+  'JSKY AIRLINES': 'JK 🇮🇶 جي سكاي',
+  'AIR ARABIA': 'G9 🇦🇪 العربية للطيران',
+  'GLOBAL AVIATION': 'GEA 🇮🇶 الطيران العالمي',
+  'QATAR AIRLINE': 'QR 🇶🇦 القطرية',
+  'FLY DUBAI': 'FZ 🇦🇪 فلاي دبي',
+  'FLY CHAM': 'XH 🇸🇾 فلاي شام',
+  'AVA AIRLINES': 'AXV 🇮🇷 آفا للطيران',
+  'SALAM AIR': 'OV 🇴🇲 سلام للطيران'
+};
+
+const AIRPORT_MAP = {
+  IST: '🇹🇷 إسطنبول (IST)',
+  SAW: '🇹🇷 إسطنبول صبيحة (SAW)',
+  TZX: '🇹🇷 طرابزون (TZX)',
+  ESB: '🇹🇷 أنقرة (ESB)',
+  BGW: '🇮🇶 بغداد (BGW)',
+  BEY: '🇱🇧 بيروت (BEY)',
+  DAM: '🇸🇾 دمشق (DAM)',
+  CAI: '🇪🇬 القاهرة (CAI)',
+  AMM: '🇯🇴 عمان (AMM)',
+  MHD: '🇮🇷 مشهد (MHD)',
+  IKA: '🇮🇷 طهران (IKA)',
+  DOH: '🇶🇦 الدوحة (DOH)',
+  DXB: '🇦🇪 دبي (DXB)',
+  SHJ: '🇦🇪 الشارقة (SHJ)',
+  MCT: '🇴🇲 مسقط (MCT)',
+  MED: '🇸🇦 المدينة المنورة (MED)',
+  RAS: '🇦🇪 رأس الخيمة (RAS)',
+  NJF: '🇮🇶 النجف (NJF)'
+};
+
+const MONTH_MAP = {JAN:1,FEB:2,MAR:3,APR:4,MAY:5,JUN:6,JUL:7,AUG:8,SEP:9,OCT:10,NOV:11,DEC:12};
+
+let pendingImport = [];
+
+function setPdfStatus(text, cls){
+  const el = document.getElementById('pdfStatus');
+  el.textContent = text;
+  el.className = cls || '';
+}
+
+async function extractPdfLines(file){
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+  const allLines = [];
+  for(let p=1; p<=pdf.numPages; p++){
+    const page = await pdf.getPage(p);
+    const content = await page.getTextContent();
+    const rows = {};
+    content.items.forEach(item=>{
+      const y = Math.round(item.transform[5]);
+      if(!rows[y]) rows[y] = [];
+      rows[y].push(item);
+    });
+    const sortedYs = Object.keys(rows).map(Number).sort((a,b)=> b - a);
+    sortedYs.forEach(y=>{
+      const rowItems = rows[y].sort((a,b)=> a.transform[4] - b.transform[4]);
+      const line = rowItems.map(i=>i.str).join(' ').replace(/\s+/g,' ').trim();
+      if(line) allLines.push(line);
+    });
+  }
+  return allLines.join('\n');
+}
+
+function parseFlightsFromText(fullText){
+  let year = new Date().getFullYear();
+  const yearMatch = fullText.match(/\d{1,2}-[A-Za-z]{3,}-(\d{2,4})\b/);
+  if(yearMatch){
+    const y = yearMatch[1];
+    year = y.length === 2 ? 2000 + parseInt(y,10) : parseInt(y,10);
+  }
+
+  const lineRe = /^(\d+)\s+(\S+)\s+(\d{1,2}-[A-Za-z]{3,})\s+(.+?)\s+([A-Z])\s+([A-Z]{3})\s+([A-Z]{3})\s+(\S+)\s+(\S+)\s+(\S+)\s+(.+)$/;
+  const timeRe = /^(\d{1,2}):(\d{2})$/;
+  const results = [];
+
+  fullText.split('\n').forEach(rawLine=>{
+    const line = rawLine.trim();
+    const m = line.match(lineRe);
+    if(!m) return;
+
+    const dateStr = m[3];
+    const flightRaw = m[4];
+    const arr = m[6];
+    const dep = m[7];
+    const oc = m[8];
+    const std = m[10];
+    const operatorRaw = m[11];
+
+    let depTime = null, destCode = null;
+    if(arr === 'BGW' && dep !== 'BGW'){
+      if(timeRe.test(oc)){ depTime = oc; destCode = dep; }
+    } else if(arr === dep && arr !== 'BGW'){
+      if(timeRe.test(std)){ depTime = std; destCode = dep; }
+    }
+    if(!depTime || !destCode) return; // not a Baghdad departure row (arrival-only, or time missing)
+
+    const numMatches = flightRaw.match(/[A-Z]{1,4}\s?\d{2,5}/g);
+    const flightNum = numMatches && numMatches.length
+      ? numMatches[numMatches.length - 1].replace(/\s+/g,' ').trim()
+      : flightRaw.trim();
+
+    const dm = dateStr.match(/^(\d{1,2})-([A-Za-z]{3,})$/);
+    if(!dm) return;
+    const day = parseInt(dm[1],10);
+    const mon = MONTH_MAP[dm[2].slice(0,3).toUpperCase()];
+    if(!mon) return;
+    const dateOut = `${year}-${String(mon).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+
+    const tm = depTime.match(timeRe);
+    const timeOut = `${tm[1].padStart(2,'0')}:${tm[2]}`;
+
+    const operatorKey = operatorRaw.trim().toUpperCase();
+    const airlineOut = AIRLINE_MAP[operatorKey] || operatorRaw.trim();
+    const destOut = AIRPORT_MAP[destCode] || destCode;
+
+    results.push({
+      airline: airlineOut,
+      num: flightNum,
+      dest: destOut,
+      date: dateOut,
+      time: timeOut
+    });
+  });
+
+  results.sort((a,b)=> (a.date + a.time).localeCompare(b.date + b.time));
+  return results;
+}
+
+function renderImportPreview(list){
+  pendingImport = list;
+  const preview = document.getElementById('importPreview');
+  if(list.length === 0){
+    preview.style.display = 'none';
+    setPdfStatus('لم يتم العثور على أي رحلات مغادرة من بغداد في هذا الملف.', 'error');
+    return;
+  }
+  document.getElementById('importCount').textContent = list.length;
+  const now = new Date();
+  const container = document.getElementById('importList');
+  container.innerHTML = list.map((f,i)=>{
+    const isPast = new Date(f.date + 'T' + f.time + ':00') <= now;
+    return `
+    <div class="import-item">
+      <div class="import-row1">
+        <label class="import-check">
+          <input type="checkbox" checked class="import-chk" data-idx="${i}">
+          <span>${f.airline} — ${f.dest}${isPast ? ' <span style="color:var(--red)">(فات وقتها)</span>' : ''}</span>
+        </label>
+        <label class="switch import-track">
+          <input type="checkbox" ${isPast ? '' : 'checked'} class="import-track-chk" data-idx="${i}">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="import-meta mono">${f.num} · ${f.date} · ${f.time}</div>
+      <div class="import-gate-row">
+        <span class="import-track-label">تنبيه قبل ربع ساعة</span>
+        <span style="flex:1"></span>
+        <span>البوابة</span>
+        <input type="text" class="import-gate" data-idx="${i}" placeholder="—">
+      </div>
+    </div>`;
+  }).join('');
+  preview.style.display = 'block';
+  setPdfStatus(`تم العثور على ${list.length} رحلة مغادرة من بغداد. راجعها ثم اضغط "إضافة".`, 'success');
+}
+
+async function handlePdfFile(file){
+  setPdfStatus('جارٍ تحليل الملف...', '');
+  document.getElementById('importPreview').style.display = 'none';
+  try{
+    if(!window.pdfjsLib){
+      setPdfStatus('تعذّر تحميل مكتبة قراءة PDF، تحقق من اتصال الإنترنت.', 'error');
+      return;
+    }
+    const fullText = await extractPdfLines(file);
+    const parsed = parseFlightsFromText(fullText);
+    renderImportPreview(parsed);
+  }catch(e){
+    setPdfStatus('حدث خطأ أثناء قراءة الملف: ' + e.message, 'error');
+  }
+}
+
+document.getElementById('pdfFile').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(file) handlePdfFile(file);
+});
+
+document.getElementById('confirmImportBtn').addEventListener('click', ()=>{
+  const chks = document.querySelectorAll('.import-chk');
+  let added = 0;
+  chks.forEach(chk=>{
+    if(!chk.checked) return;
+    const idx = parseInt(chk.dataset.idx, 10);
+    const gateInput = document.querySelector(`.import-gate[data-idx="${idx}"]`);
+    const trackChk = document.querySelector(`.import-track-chk[data-idx="${idx}"]`);
+    const f = pendingImport[idx];
+    if(!f) return;
+    flights.push({
+      airline: f.airline,
+      num: f.num,
+      dest: f.dest,
+      gate: gateInput ? gateInput.value.trim() : '',
+      date: f.date,
+      time: f.time,
+      tracked: trackChk ? trackChk.checked : true
+    });
+    added++;
+  });
+  saveFlights();
+  render();
+  document.getElementById('importPreview').style.display = 'none';
+  document.getElementById('pdfFile').value = '';
+  setPdfStatus(`تمت إضافة ${added} رحلة بنجاح.`, 'success');
+});
+
+document.getElementById('cancelImportBtn').addEventListener('click', ()=>{
+  document.getElementById('importPreview').style.display = 'none';
+  document.getElementById('pdfFile').value = '';
+  setPdfStatus('', '');
+});
 </script>
 </body>
 </html>
