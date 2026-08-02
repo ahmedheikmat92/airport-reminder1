@@ -78,6 +78,19 @@
   .flight.past{opacity:.55;}
   .gate{font-size:12px;color:var(--text2);cursor:pointer;text-decoration:underline dotted;}
   .gate:hover{color:var(--amber);}
+  .time-edit{cursor:pointer;text-decoration:underline dotted;border-radius:6px;padding:1px 4px;transition:color .15s,background .15s;}
+  .time-edit:hover{color:var(--amber);background:#232a35;}
+  .time-edit.delayed{color:var(--red);}
+  .delay-tag{font-size:11px;color:var(--red);margin-right:4px;}
+  header .clock-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:2px;}
+  .sync-status{font-size:11px;color:var(--text3);display:flex;align-items:center;gap:4px;cursor:pointer;}
+  .sync-status .dot{width:6px;height:6px;border-radius:50%;background:var(--text3);flex-shrink:0;}
+  .sync-status.ok .dot{background:var(--green);}
+  .sync-status.syncing .dot{background:var(--amber);animation:pulse-dot 1s infinite;}
+  .sync-status.err .dot{background:var(--red);}
+  @keyframes pulse-dot{0%,100%{opacity:1;}50%{opacity:.3;}}
+  .cloud-form .grid{grid-template-columns:1fr;}
+  .cloud-form .hint{font-size:11px;color:var(--text3);margin-top:6px;line-height:1.6;}
   .add-form{
     background:var(--card);border:1px solid var(--border);border-radius:12px;
     padding:14px 16px;margin-top:18px;
@@ -164,7 +177,12 @@
 <div class="wrap">
   <header>
     <h1>تذكير مواعيد البوابات</h1>
-    <div class="clock mono" id="clock">--:--:--</div>
+    <div class="clock-wrap">
+      <div class="clock mono" id="clock">--:--:--</div>
+      <div class="sync-status" id="syncStatus" onclick="openCloudModal()" title="اضغط لإعداد المزامنة السحابية">
+        <span class="dot"></span><span id="syncStatusText">تخزين محلي فقط</span>
+      </div>
+    </div>
   </header>
 
   <div class="notify-bar">
@@ -275,6 +293,35 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="timeModal">
+  <div class="modal-card">
+    <h3>تعديل موعد الرحلة (تأخير)</h3>
+    <input type="date" id="timeModalDate" style="text-align:center;">
+    <input type="time" id="timeModalTime">
+    <div class="modal-actions">
+      <button class="save-btn" id="timeModalSave">حفظ الموعد الجديد</button>
+      <button class="cancel-btn" id="timeModalCancel">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="cloudModal">
+  <div class="modal-card cloud-form">
+    <h3>☁️ المزامنة التلقائية مع Cloudflare</h3>
+    <div class="grid">
+      <input type="text" id="cloudUrlInput" placeholder="رابط Cloudflare Worker (https://...)" style="text-align:right;font-family:'Space Mono',monospace;font-size:12px;margin-bottom:8px;">
+      <input type="text" id="cloudTokenInput" placeholder="رمز الدخول (اختياري)" style="text-align:right;font-family:'Space Mono',monospace;font-size:12px;">
+    </div>
+    <div class="hint">
+      بعد نشر Worker الخاص بالمزامنة على Cloudflare وربط KV به، الصق رابطه هنا. بعدها سيتم حفظ أي تعديل (إضافة، حذف، تعديل الوقت أو البوابة) تلقائيًا محليًا وفي السحابة، وسيتم تحميل أحدث نسخة عند فتح الصفحة من أي جهاز.
+    </div>
+    <div class="modal-actions" style="margin-top:12px;">
+      <button class="save-btn" id="cloudModalSave">حفظ الإعداد</button>
+      <button class="cancel-btn" id="cloudModalClear">تعطيل المزامنة</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
   if(window.pdfjsLib){
@@ -282,7 +329,8 @@
   }
 </script>
 <script>
-const STORAGE_KEY = 'flights:list';
+const STORAGE_KEY = 'flights_list_v1';
+const CLOUD_CONFIG_KEY = 'flights_cloud_config_v1';
 
 function todayStr(){
   const d = new Date();
@@ -295,21 +343,166 @@ const defaultFlights = [
 
 let flights = [];
 let alerted = {};
+let cloudConfig = null;   // {url, token}
+let cloudSyncTimer = null;
 
-async function loadFlights(){
+/* ---------- تخزين محلي (localStorage) ---------- */
+
+function loadFlightsLocal(){
   try{
-    const res = await window.storage.get(STORAGE_KEY, false);
-    flights = res && res.value ? JSON.parse(res.value) : defaultFlights;
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : defaultFlights;
   }catch(e){
-    flights = defaultFlights;
+    return defaultFlights;
   }
-  render();
 }
 
-async function saveFlights(){
+function saveFlightsLocal(){
   try{
-    await window.storage.set(STORAGE_KEY, JSON.stringify(flights), false);
-  }catch(e){}
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(flights));
+  }catch(e){
+    console.warn('تعذّر الحفظ في localStorage:', e);
+  }
+}
+
+/* ---------- إعداد المزامنة السحابية (Cloudflare) ---------- */
+
+function loadCloudConfig(){
+  try{
+    const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
+    cloudConfig = raw ? JSON.parse(raw) : null;
+  }catch(e){
+    cloudConfig = null;
+  }
+}
+
+function saveCloudConfig(cfg){
+  cloudConfig = cfg;
+  if(cfg){
+    localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cfg));
+  } else {
+    localStorage.removeItem(CLOUD_CONFIG_KEY);
+  }
+}
+
+function setSyncStatus(text, state){
+  const el = document.getElementById('syncStatus');
+  const textEl = document.getElementById('syncStatusText');
+  if(!el || !textEl) return;
+  textEl.textContent = text;
+  el.className = 'sync-status' + (state ? ' ' + state : '');
+}
+
+function refreshSyncBaseStatus(){
+  if(cloudConfig && cloudConfig.url){
+    setSyncStatus('متزامن مع السحابة ✓', 'ok');
+  } else {
+    setSyncStatus('تخزين محلي فقط', '');
+  }
+}
+
+/* يفتح نافذة إعداد رابط Cloudflare Worker */
+function openCloudModal(){
+  document.getElementById('cloudUrlInput').value = cloudConfig ? (cloudConfig.url || '') : '';
+  document.getElementById('cloudTokenInput').value = cloudConfig ? (cloudConfig.token || '') : '';
+  document.getElementById('cloudModal').classList.add('show');
+}
+function closeCloudModal(){
+  document.getElementById('cloudModal').classList.remove('show');
+}
+document.getElementById('cloudModalSave').addEventListener('click', ()=>{
+  const url = document.getElementById('cloudUrlInput').value.trim();
+  const token = document.getElementById('cloudTokenInput').value.trim();
+  if(!url){
+    saveCloudConfig(null);
+    refreshSyncBaseStatus();
+    closeCloudModal();
+    return;
+  }
+  saveCloudConfig({url, token});
+  refreshSyncBaseStatus();
+  closeCloudModal();
+  // مزامنة فورية بعد الإعداد
+  syncToCloud();
+});
+document.getElementById('cloudModalClear').addEventListener('click', ()=>{
+  saveCloudConfig(null);
+  refreshSyncBaseStatus();
+  closeCloudModal();
+});
+document.getElementById('cloudModal').addEventListener('click', (e)=>{
+  if(e.target.id === 'cloudModal') closeCloudModal();
+});
+
+/* يرفع نسخة البيانات الحالية إلى Cloudflare Worker (PUT) */
+async function syncToCloud(){
+  if(!cloudConfig || !cloudConfig.url) return;
+  setSyncStatus('جارٍ الحفظ في السحابة...', 'syncing');
+  try{
+    const headers = {'Content-Type':'application/json'};
+    if(cloudConfig.token) headers['Authorization'] = 'Bearer ' + cloudConfig.token;
+    const res = await fetch(cloudConfig.url, {
+      method:'PUT',
+      headers,
+      body: JSON.stringify({flights, updatedAt: new Date().toISOString()})
+    });
+    if(res.ok){
+      setSyncStatus('متزامن مع السحابة ✓', 'ok');
+    } else {
+      setSyncStatus('فشل الحفظ في السحابة (خطأ ' + res.status + ')', 'err');
+    }
+  }catch(e){
+    setSyncStatus('لا يمكن الوصول للسحابة الآن، محفوظ محليًا فقط', 'err');
+  }
+}
+
+/* مزامنة مؤجّلة (debounce) حتى لا تُرسل طلبات كثيرة عند كل حرف/تعديل متتالي */
+function scheduleCloudSync(){
+  if(!cloudConfig || !cloudConfig.url) return;
+  setSyncStatus('جارٍ التحضير للمزامنة...', 'syncing');
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(syncToCloud, 1000);
+}
+
+/* يجلب أحدث نسخة من Cloudflare Worker عند فتح الصفحة (GET) */
+async function fetchFromCloud(){
+  if(!cloudConfig || !cloudConfig.url) return;
+  setSyncStatus('جارٍ تحميل أحدث نسخة من السحابة...', 'syncing');
+  try{
+    const headers = {};
+    if(cloudConfig.token) headers['Authorization'] = 'Bearer ' + cloudConfig.token;
+    const res = await fetch(cloudConfig.url, {method:'GET', headers});
+    if(res.ok){
+      const data = await res.json();
+      if(data && Array.isArray(data.flights)){
+        flights = data.flights;
+        saveFlightsLocal();
+        render();
+      }
+      setSyncStatus('متزامن مع السحابة ✓', 'ok');
+    } else {
+      setSyncStatus('تعذّر تحميل نسخة السحابة، تم استخدام النسخة المحلية', 'err');
+    }
+  }catch(e){
+    setSyncStatus('لا يمكن الوصول للسحابة الآن، تم استخدام النسخة المحلية', 'err');
+  }
+}
+
+/* ---------- التحميل والحفظ العام (محلي أولًا ثم سحابي) ---------- */
+
+async function loadFlights(){
+  loadCloudConfig();
+  flights = loadFlightsLocal();
+  render();
+  refreshSyncBaseStatus();
+  if(cloudConfig && cloudConfig.url){
+    await fetchFromCloud();
+  }
+}
+
+function saveFlights(){
+  saveFlightsLocal();
+  scheduleCloudSync();
 }
 
 function flightDateTime(f){
@@ -394,7 +587,10 @@ function render(){
         </label>
       </div>
       <div class="times">
-        <span class="mono"><b>${f.time}</b></span>
+        <span class="mono time-edit ${f.originalTime ? 'delayed' : ''}" onclick="editTime(${f.idx})" title="اضغط لتعديل الموعد في حال تأخر الرحلة">
+          <b>${f.time}</b> ✎
+        </span>
+        ${f.originalTime ? `<span class="delay-tag mono">تأخرت من ${f.originalTime}</span>` : ''}
         <span class="gate" onclick="editGate(${f.idx})" title="اضغط لتعديل البوابة">${f.gate ? 'البوابة ' + f.gate : 'البوابة غير محددة بعد'} ✎</span>
         <button class="del-btn" onclick="removeFlight(${f.idx})">حذف</button>
       </div>
@@ -449,6 +645,59 @@ document.getElementById('gateModal').addEventListener('click', (e)=>{
 document.getElementById('gateModalInput').addEventListener('keydown', (e)=>{
   if(e.key === 'Enter') saveGateModal();
   if(e.key === 'Escape') closeGateModal();
+});
+
+/* ---------- تعديل موعد الرحلة (تأخير) ---------- */
+let editingTimeIdx = null;
+
+function editTime(idx){
+  editingTimeIdx = idx;
+  document.getElementById('timeModalDate').value = flights[idx].date;
+  document.getElementById('timeModalTime').value = flights[idx].time;
+  document.getElementById('timeModal').classList.add('show');
+}
+
+function closeTimeModal(){
+  editingTimeIdx = null;
+  document.getElementById('timeModal').classList.remove('show');
+}
+
+function saveTimeModal(){
+  if(editingTimeIdx === null) return;
+  const newDate = document.getElementById('timeModalDate').value;
+  const newTime = document.getElementById('timeModalTime').value;
+  if(!newDate || !newTime){ closeTimeModal(); return; }
+  const f = flights[editingTimeIdx];
+  if(newDate !== f.date || newTime !== f.time){
+    // احفظ الموعد الأصلي أول مرة فقط ليظهر أنها رحلة متأخرة
+    if(!f.originalTime){
+      f.originalTime = f.time;
+      f.originalDate = f.date;
+    }
+    // إذا رجع المستخدم الموعد لنفس الأصل، ألغِ علامة التأخير
+    if(f.originalTime === newTime && f.originalDate === newDate){
+      delete f.originalTime;
+      delete f.originalDate;
+    }
+    f.date = newDate;
+    f.time = newTime;
+    delete alerted[editingTimeIdx]; // أعد تفعيل التنبيه للموعد الجديد
+    saveFlights();
+    render();
+  }
+  closeTimeModal();
+}
+
+document.getElementById('timeModalSave').addEventListener('click', saveTimeModal);
+document.getElementById('timeModalCancel').addEventListener('click', closeTimeModal);
+document.getElementById('timeModal').addEventListener('click', (e)=>{
+  if(e.target.id === 'timeModal') closeTimeModal();
+});
+['timeModalDate','timeModalTime'].forEach(id=>{
+  document.getElementById(id).addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter') saveTimeModal();
+    if(e.key === 'Escape') closeTimeModal();
+  });
 });
 
 function tick(){
