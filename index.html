@@ -72,11 +72,21 @@
   .sync-status.err{border-color:var(--red);}
   .sync-status.err i{color:var(--red);}
 
-  .notify-bar{
-    display:flex;align-items:center;justify-content:space-between;gap:12px;
-    background:var(--card);border:1px solid var(--border);border-radius:12px;
-    padding:12px 14px;margin-bottom:16px;font-size:13px;color:var(--text2);
-  }
+.notify-bar{
+    display:flex;
+    flex-direction:row-reverse;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:nowrap;
+    gap:12px;
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:12px 14px;
+    margin-bottom:16px;
+    font-size:13px;
+    color:var(--text2);
+}
   .notify-bar .notify-left{display:flex;align-items:center;gap:12px;}
   .notify-bell{
     width:36px;height:36px;border-radius:10px;background:var(--green-bg);
