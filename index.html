@@ -75,7 +75,12 @@
   .sync-status.syncing i{color:var(--amber);animation:pulse-dot 1s infinite;}
   .sync-status.err{border-color:var(--red);}
   .sync-status.err i{color:var(--red);}
-
+   .flight-actions{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-shrink:0;
+}
  .notify-bar{
     display:flex;
     flex-direction:left;
@@ -124,19 +129,46 @@
   .notify-bar button:disabled{background:var(--green-bg);color:var(--green);}
 
   .section-head{
-    display:flex;align-items:center;gap:10px;margin:6px 0 12px;font-size:14px;font-weight:700;color:var(--text);
-  }
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin:6px 0 12px;
+    font-size:14px;
+    font-weight:700;
+    color:var(--text);
+
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--bg);
+    padding:10px 0;
+}
   .section-head .count-pill{
     width:24px;height:24px;border-radius:50%;background:var(--amber-dim);color:var(--amber);
     display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;
   }
   .section-head i{color:var(--amber);font-size:16px;margin-right:2px;}
   .flight{
-    position:relative;overflow:hidden;
-    background:var(--card);border:1px solid var(--border);border-radius:14px;
-    padding:14px 16px;margin-bottom:10px;transition:border-color .2s,background .2s;
-    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
-  }
+    position:relative;
+    overflow:hidden;
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:14px 16px;
+    margin-bottom:10px;
+    transition:border-color .2s,background .2s;
+
+    display:flex;
+    align-items:center;
+    gap:14px;
+    flex-wrap:wrap;
+}
+  .flight-actions{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-inline-start:auto;
+}
   .flight.tracked{border-color:var(--amber-dim);}
   .flight.alerting{border-color:var(--red);background:var(--red-bg);animation:pulse 1.2s infinite;}
   @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(233,88,90,.35);}50%{box-shadow:0 0 0 6px rgba(233,88,90,0);}}
@@ -319,6 +351,34 @@
   #cancelImportBtn{background:#333a45 !important;color:#fff !important;}
   #confirmImportBtn{background:var(--green) !important;color:#0a2015 !important;}
   #importList{max-height:340px;overflow-y:auto;margin-top:10px;}
+  @media (max-width:768px){
+
+  .flight-card{
+    display:grid;
+    grid-template-columns:70px 1fr 70px;
+    gap:14px;
+    align-items:center;
+  }
+
+  .flight-actions{
+    grid-column:1 / 4;
+    display:flex;
+    justify-content:flex-end;
+    align-items:center;
+    gap:14px;
+    margin-top:12px;
+  }
+
+  .flight-actions .notify-switch{
+    order:1;
+  }
+
+  .flight-actions .fl-del{
+    order:2;
+  }
+
+}
+}
 </style>
 </head>
 <body>
@@ -349,7 +409,7 @@
   <div class="notify-bar">
     <div class="notify-left">
       <div class="notify-bell" aria-hidden="true"><i class="ti ti-bell"></i></div>
-      <span>فعّل الإشعارات ليصلك تنبيه قبل موعد الصعود بربع ساعة</span>
+      <span>فعّل الإشعارات ليصلك تنبيه قبل موعد الصعود بنصف ساعة</span>
     </div>
     <button id="notifyBtn">تفعيل</button>
   </div>
@@ -576,9 +636,9 @@ function setSyncStatus(text, state){
 
 function refreshSyncBaseStatus(){
   if(cloudConfig && cloudConfig.url){
-    setSyncStatus('متزامن مع السحابة ✓', 'ok');
+    setSyncStatus('متزامن ✓', 'ok');
   } else {
-    setSyncStatus('تخزين محلي فقط', '');
+    setSyncStatus('تخزين', '');
   }
 }
 
@@ -794,7 +854,7 @@ function render(){
       <button class="fl-del" onclick="removeFlight(${f.idx})" title="حذف" aria-label="حذف الرحلة">
 🗑️
 </button>
-
+<div class="flight-actions">
 <div class="fl-toggle">
   <div class="fl-lbl">تنبيه</div>
   <label class="switch">
@@ -802,6 +862,7 @@ function render(){
     <span class="slider"></span>
   </label>
 </div>
+
     </div>`;
   }).join('');
 }
