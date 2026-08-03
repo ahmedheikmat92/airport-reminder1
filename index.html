@@ -636,7 +636,7 @@ function setSyncStatus(text, state){
 
 function refreshSyncBaseStatus(){
   if(cloudConfig && cloudConfig.url){
-    setSyncStatus('متزامن ✓', 'ok');
+    setSyncStatus('متزامن✓', 'ok');
   } else {
     setSyncStatus('تخزين', '');
   }
@@ -688,7 +688,7 @@ async function syncToCloud(){
       body: JSON.stringify({flights, updatedAt: new Date().toISOString()})
     });
     if(res.ok){
-      setSyncStatus('متزامن مع السحابة ✓', 'ok');
+      setSyncStatus('متزامن✓', 'ok');
     } else {
       setSyncStatus('فشل الحفظ في السحابة (خطأ ' + res.status + ')', 'err');
     }
@@ -720,7 +720,7 @@ async function fetchFromCloud(){
         saveFlightsLocal();
         render();
       }
-      setSyncStatus('متزامن مع السحابة ✓', 'ok');
+      setSyncStatus('متزامن✓', 'ok');
     } else {
       setSyncStatus('تعذّر تحميل نسخة السحابة، تم استخدام النسخة المحلية', 'err');
     }
